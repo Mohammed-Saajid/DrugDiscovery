@@ -1,14 +1,56 @@
 import tensorflow as tf
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from .utils import *
-from .model import Titans
+from src.preprocess import *
+from src.model import TitansModel
+import random
 import argparse
 import math
 from tensorflow.keras.callbacks import ModelCheckpoint, EarlyStopping, ReduceLROnPlateau
-from .loss import masked_loss
+from src.loss import MaskedSparseCategoricalCrossentropy
+from src.metrics import MaskedSparseCategoricalAccuracy
+import numpy as np
 
-if __name__=="__main__":
+def train(model,epochs,train_dataset,val_dataset):
+    checkpoint_path = "best_model.weights.h5"
+
+    callbacks = [
+        tf.keras.callbacks.ModelCheckpoint(
+            filepath=checkpoint_path,
+            monitor="val_loss",  # Monitor validation loss
+            mode="min",          
+            save_best_only=True,
+            save_weights_only=True,
+            verbose=1
+        ),
+        tf.keras.callbacks.EarlyStopping(
+            monitor="val_loss",
+            mode="min",
+            patience=10,
+            verbose=1,
+            restore_best_weights=True
+        ),
+        tf.keras.callbacks.ReduceLROnPlateau(
+            monitor="val_loss",
+            factor=0.5,
+            patience=3,
+            min_lr=1e-6,
+            verbose=1
+        )
+    ]
+
+
+    history = model.fit(
+        train_dataset,              
+        epochs=epochs,
+        validation_data=val_dataset,
+        callbacks=callbacks
+    )
+
+    # Since EarlyStopping restores best weights, we will save the optimal model.
+    model.save("drug_discovery_model.keras")
+
+def main():
 
     # Get user input
     parser = argparse.ArgumentParser(description="Automate input parameters.")
