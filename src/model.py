@@ -132,3 +132,49 @@ class Titans(tf.keras.layers.Layer):
             "mask_zero": self.mask_zero
         })
         return config
+
+@keras.saving.register_keras_serializable()
+class TitansModel(tf.keras.Model):
+    """
+    Custom Transformer-based model using the Titans architecture.
+    """
+    def __init__(self, embedding_dim, sequence_length, num_heads, dff, vocab_size, **kwargs):
+        # Safely handle the model name via kwargs
+        if 'name' not in kwargs:
+            kwargs['name'] = "titans_model"
+            
+        super().__init__(**kwargs)
+        
+        self.embedding_dim = embedding_dim
+        self.sequence_length = sequence_length
+        self.num_heads = num_heads
+        self.dff = dff
+        self.vocab_size = vocab_size
+        
+        # Initialize the Titans block
+        self.titans = Titans(
+            embedding_dim=self.embedding_dim,
+            sequence_length=self.sequence_length,
+            num_heads=self.num_heads,
+            dff=self.dff,
+            vocab_size=self.vocab_size,
+            name="titans_core"
+        )
+
+    def call(self, inputs, training=False, mask=None):
+        return self.titans(inputs, mask=mask, training=training)
+
+    def get_config(self):
+        config = super().get_config()
+        config.update({
+            "embedding_dim": self.embedding_dim,
+            "sequence_length": self.sequence_length,
+            "num_heads": self.num_heads,
+            "dff": self.dff,
+            "vocab_size": self.vocab_size
+        })
+        return config
+
+    @classmethod
+    def from_config(cls, config):
+        return cls(**config)
