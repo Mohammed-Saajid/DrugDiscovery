@@ -60,6 +60,8 @@ def main():
     parser.add_argument("--max_seq_length", required=False, default=1600, help="Maximum Sequence Length", type=int)
     parser.add_argument("--df_path",required=False,default="data.csv",help="Dataset Containing Molecules")
     parser.add_argument("--batch_size",required=True,type=int,help="Batch Size")
+    parser.add_argument("--seed",required=False,type=int,help="Seed for Reproducability")
+    parser.add_argument("--epochs",required=True,type=int,help="Number of epochs to Train")
 
     args = parser.parse_args()
 
@@ -69,11 +71,14 @@ def main():
     max_seq_length = int(args.max_seq_length)
     df_path = args.df_path
     batch_size = args.batch_size
+    seed = int(args.seed)
+    epochs = int(args.epochs)
 
-    # Define Loss, Metrics and Optimizer
-    loss_fn = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True)
-    metrics = [tf.keras.metrics.SparseCategoricalAccuracy()]
-    optimizer = tf.keras.optimizers.Adam()
+
+    # Set seeds
+    random.seed(seed)
+    np.random.seed(seed)
+    tf.random.set_seed(seed)
 
     # Load the dataset
     df = pd.read_csv(df_path)
