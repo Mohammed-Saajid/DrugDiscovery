@@ -83,72 +83,45 @@ def main():
     # Load the dataset
     df = pd.read_csv(df_path)
 
-    # First split into train+val and test
-    train_val_df, test_df = train_test_split(df, test_size=0.1, random_state=42)
+    sample_df = df.sample(50000, random_state=SEED)
+    train_df, val_df = train_test_split(sample_df, test_size=0.1, random_state=SEED)
 
-    # Then split train+val into train and val
-    train_df, val_df = train_test_split(train_val_df, test_size=0.1, random_state=42)
+    train_smiles = train_df['smiles'].tolist()
+    val_smiles = val_df['smiles'].tolist()
 
-    # Load the vocabulary, tokenizer, and create the dataset
-    dataset,tokenizer,vocab_size,max_seq_length = create_selfies_dataset(train_df,max_seq_length = max_seq_length,batch_size=batch_size)
-    # Create validation and test datasets
-    val_dataset = dataset_gen(val_df,max_seq_length=max_seq_length,batch_size=batch_size,tokenizer=tokenizer,vocab_size=vocab_size)
-    test_dataset = dataset_gen(test_df,max_seq_length=max_seq_length,batch_size=batch_size,tokenizer=tokenizer,vocab_size=vocab_size)
+    tokenizer, vocab_size, all_tokens = tokenizer_initialize(train_smiles)
 
-    # Create the model
-    model = Titans(embedding_dim=embedding_dim, sequence_length=max_seq_length, num_heads=num_heads, dff=latent_dim, vocab_size=vocab_size)
-    # Build by calling with input shape
-    inputs = tf.keras.Input(shape=(max_seq_length,))
-    outputs = model(inputs)
+    train_dataset = create_dataset(train_smiles, tokenizer, max_seq_length=SEQ_LENGTH, batch_size=BATCH_SIZE)
+    val_dataset = create_dataset(val_smiles, tokenizer, max_seq_length=SEQ_LENGTH, batch_size=BATCH_SIZE)
 
-    drug_discovery_model = tf.keras.Model(inputs, outputs, name="DrugDiscoveryModel")
-    drug_discovery_model.compile(loss=masked_loss, optimizer=optimizer, metrics=metrics)
-    print(drug_discovery_model.summary())
 
-    
-
-    STEPS_PER_EPOCH = math.ceil(len(train_df) / batch_size) # returns int 
-    VAL_STEPS = math.ceil(len(val_df) / batch_size)
-
-    checkpoint_path = "best_model.weights.h5"
-
-    callbacks = [
-        ModelCheckpoint(
-            filepath=checkpoint_path,
-            monitor="sparse_categorical_accuracy",
-            mode="max",
-            save_best_only=True,
-            save_weights_only=True,
-            verbose=1
-        ),
-        EarlyStopping(
-            monitor="sparse_categorical_accuracy",
-            mode="max",
-            patience=10,
-            verbose=1,
-            restore_best_weights=True
-        ),
-        # Define LR scheduler
-        ReduceLROnPlateau(
-            monitor="val_loss",     # quantity to be monitored
-            factor=0.5,             # new_lr = lr * factor
-            patience=3,             # wait for 3 epochs before reducing LR
-            min_lr=1e-6,            # lower bound on LR
-            verbose=1               # print LR updates
-        )
-
-    ]
-
-    history = drug_discovery_model.fit(
-        dataset,
-        epochs=1000,
-        validation_data=val_dataset,
-        steps_per_epoch=int(STEPS_PER_EPOCH),
-        validation_steps=int(VAL_STEPS),
-        callbacks=callbacks
+    # Instantiate the model
+    drug_discovery_model = TitansModel(
+        embedding_dim=embedding_dim, 
+        sequence_length=max_seq_length, 
+        num_heads=num_heads, 
+        dff=latent_dim, 
+        vocab_size=vocab_size
     )
 
-    drug_discovery_model.load_weights(checkpoint_path)
+    # The shape must include the batch dimension as None
+    dummy_input = tf.zeros((1, max_seq_length), dtype=tf.int32)
 
-    # Save the model
-    drug_discovery_model.save("drug_discovery_model.keras")
+    # Pass the dummy data through the model once.
+    # This forces the graph to compile and builds every nested layer dynamically.
+    _ = drug_discovery_model(dummy_input)
+
+
+    drug_discovery_model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=1e-4),
+        loss=MaskedSparseCategoricalCrossentropy(mask_value=0),
+        metrics=[MaskedSparseCategoricalAccuracy(mask_value=0)]
+    )
+
+    print(drug_discovery_model.summary(expand_nested=True))
+
+    train(model=drug_discovery_model,epochs=epochs,train_dataset=train_dataset,val_dataset=val_dataset)
+
+if __name__=="__main__":
+    main()
+    
