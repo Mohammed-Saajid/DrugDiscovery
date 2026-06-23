@@ -3,6 +3,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from src.preprocess import *
 from src.model import TitansModel
+from src.eval import DrugQualityEvaluator
 from src.inference import generate_drug_batch
 import random
 import argparse
@@ -91,6 +92,21 @@ def inference(batch_size,tokenizer,model,train_df,df):
 
     return df, gen_smiles
 
+def evaluate(gen_smiles):
+    print("Initializing Evaluator...")
+    evaluator = DrugQualityEvaluator(generated_smiles=gen_smiles)
+    
+    print("Running Evaluation...")
+    results = evaluator.evaluate()
+    
+    print("\n--- Quality Metrics ---")
+    for key, value in results["quality_metrics"].items():
+        print(f"{key}: {value}")
+        
+    print("\n--- Top Candidates ---")
+    print(results["top_candidates"].to_string(index=False))
+
+
 def main():
 
     # Get user input
@@ -165,7 +181,8 @@ def main():
 
     # Inference
     df, gen_smiles = inference(batch_size=batch_size,tokenizer=tokenizer, model=drug_discovery_model,train_df=train_df,df=df)
-    
+
+    evaluate(gen_smiles=gen_smiles)
 
 if __name__=="__main__":
     main()
