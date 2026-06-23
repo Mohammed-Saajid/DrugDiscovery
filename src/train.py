@@ -3,6 +3,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from src.preprocess import *
 from src.model import TitansModel
+from src.inference import generate_drug_batch
 import random
 import argparse
 import math
@@ -50,6 +51,46 @@ def train(model,epochs,train_dataset,val_dataset):
     # Since EarlyStopping restores best weights, we will save the optimal model.
     model.save("drug_discovery_model.keras")
 
+    return model
+
+
+def inference(batch_size,tokenizer,model,train_df,df):
+    prompts = ["<start>"] * batch_size
+    end_token_id = tokenizer.word_index.get("<end>")
+
+    generated = generate_drug_batch(
+        prompts,
+        model, 
+        tokenizer,
+        max_length=50,
+        next_words=60,
+        temperature=0.85,          # Lowered to focus sampling on high-probability paths
+        top_k=8,                  # Tightened to account for small SELFIES vocabulary size
+        top_p=0.90,                 # Stabilized nucleus window
+        repetition_penalty=3.5,    # Strongly punishes token looping behavior
+        end_token_id=end_token_id,
+        min_length_before_eos=25   # Enforces a realistic molecular size threshold
+    )
+
+    gen_smiles = []
+    for g in generated:
+        g = g.replace(' ', '').replace('<start>', '').replace('<end>', '')
+        try:
+            sm = sf.decoder(g)
+            gen_smiles.append(sm)
+        except Exception:
+            gen_smiles.append(None)
+
+    df = pd.DataFrame({
+        'generated': gen_smiles,
+        'reference': train_df['smiles'].sample(n=batch_size, random_state=42).tolist() 
+    })
+
+    df = df.dropna(subset=['generated'])
+    df.to_csv('generated_molecules.csv', index=False)
+
+    return df, gen_smiles
+
 def main():
 
     # Get user input
@@ -70,7 +111,7 @@ def main():
     latent_dim = int(args.latent_dim)
     max_seq_length = int(args.max_seq_length)
     df_path = args.df_path
-    batch_size = args.batch_size
+    batch_size = int(args.batch_size)
     seed = int(args.seed)
     epochs = int(args.epochs)
 
@@ -120,7 +161,11 @@ def main():
 
     print(drug_discovery_model.summary(expand_nested=True))
 
-    train(model=drug_discovery_model,epochs=epochs,train_dataset=train_dataset,val_dataset=val_dataset)
+    drug_discovery_model = train(model=drug_discovery_model,epochs=epochs,train_dataset=train_dataset,val_dataset=val_dataset)
+
+    # Inference
+    df, gen_smiles = inference(batch_size=batch_size,tokenizer=tokenizer, model=drug_discovery_model,train_df=train_df,df=df)
+    
 
 if __name__=="__main__":
     main()
