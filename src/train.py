@@ -99,11 +99,11 @@ def evaluate(gen_smiles):
     print("Running Evaluation...")
     results = evaluator.evaluate()
     
-    print("\n--- Quality Metrics ---")
+    print("\n Quality Metrics ")
     for key, value in results["quality_metrics"].items():
         print(f"{key}: {value}")
         
-    print("\n--- Top Candidates ---")
+    print("\n Top Candidates ")
     print(results["top_candidates"].to_string(index=False))
 
 
@@ -119,6 +119,7 @@ def main():
     parser.add_argument("--batch_size",required=True,type=int,help="Batch Size")
     parser.add_argument("--seed",required=False,type=int,help="Seed for Reproducability")
     parser.add_argument("--epochs",required=True,type=int,help="Number of epochs to Train")
+    parser.add_argument("--generation_size",required=False,type=int,default=1000,help="Size of molecules to generate during inference.")
 
     args = parser.parse_args()
 
@@ -140,16 +141,16 @@ def main():
     # Load the dataset
     df = pd.read_csv(df_path)
 
-    sample_df = df.sample(50000, random_state=SEED)
-    train_df, val_df = train_test_split(sample_df, test_size=0.1, random_state=SEED)
+    sample_df = df.sample(50000, random_state=seed)
+    train_df, val_df = train_test_split(sample_df, test_size=0.1, random_state=seed)
 
     train_smiles = train_df['smiles'].tolist()
     val_smiles = val_df['smiles'].tolist()
 
     tokenizer, vocab_size, all_tokens = tokenizer_initialize(train_smiles)
 
-    train_dataset = create_dataset(train_smiles, tokenizer, max_seq_length=SEQ_LENGTH, batch_size=BATCH_SIZE)
-    val_dataset = create_dataset(val_smiles, tokenizer, max_seq_length=SEQ_LENGTH, batch_size=BATCH_SIZE)
+    train_dataset = create_dataset(train_smiles, tokenizer, max_seq_length=max_seq_length, batch_size=batch_size)
+    val_dataset = create_dataset(val_smiles, tokenizer, max_seq_length=max_seq_length, batch_size=batch_size)
 
 
     # Instantiate the model
