@@ -63,14 +63,14 @@ def inference(batch_size,tokenizer,model,train_df,df):
         prompts,
         model, 
         tokenizer,
-        max_length=50,
-        next_words=60,
+        max_length=model.sequence_length,
+        next_words=min(60, model.sequence_length - 1),
         temperature=0.85,          # Lowered to focus sampling on high-probability paths
         top_k=8,                  # Tightened to account for small SELFIES vocabulary size
         top_p=0.90,                 # Stabilized nucleus window
         repetition_penalty=3.5,    # Strongly punishes token looping behavior
         end_token_id=end_token_id,
-        min_length_before_eos=25   # Enforces a realistic molecular size threshold
+        min_length_before_eos=min(25, model.sequence_length - 1)
     )
 
     gen_smiles = []
