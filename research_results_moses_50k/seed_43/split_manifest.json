@@ -1,0 +1,9 @@
+{
+  "seed": 43,
+  "training_pool_count": 60000,
+  "validation_count": 7500,
+  "test_count": 7500,
+  "training_pool_sha256": "aff3b119208a1bc9b4e8d0e882fdaf99aa2b71361a2033e7acf99a2f45391ed8",
+  "validation_sha256": "acc038eccbfd325e6f26dfcffc220739c2ee21f93b6d244810cfbd55411184a2",
+  "test_sha256": "011c70ce322b645c3e7acad4c5ae466acecc08737113d82f9c5c636b2790522d"
+}

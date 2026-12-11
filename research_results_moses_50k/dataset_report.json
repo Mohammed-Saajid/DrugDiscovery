@@ -1,0 +1,8 @@
+{
+  "input_count": 75000,
+  "invalid_count": 0,
+  "duplicate_count": 0,
+  "unique_valid_count": 75000,
+  "selfies_tokenization_failure_count": 0,
+  "trainable_unique_count": 75000
+}

@@ -1,0 +1,51 @@
+{
+  "data": "data/moses_train_75000.csv",
+  "output_dir": "research_results_moses_50k",
+  "train_sizes": [
+    5000
+  ],
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "embedding_dim": 64,
+  "num_heads": 4,
+  "dff": 256,
+  "max_seq_length": 256,
+  "batch_size": 64,
+  "epochs": 30,
+  "generation_count": 1000,
+  "generation_length": 128,
+  "temperature": 0.85,
+  "top_k": 8,
+  "top_p": 0.9,
+  "repetition_penalty": 1.5,
+  "min_length_before_eos": 1,
+  "parameter_tolerance": 0.05,
+  "max_hidden_dim": 2048,
+  "validation_fraction": 0.1,
+  "test_fraction": 0.1,
+  "architectures": [
+    "memory",
+    "transformer"
+  ],
+  "split_policy": "canonical deduplication followed by seed-specific train/validation/test split",
+  "novelty_denominator": "unique valid generated molecules",
+  "connected_rate_denominator": "valid generated molecules",
+  "parameter_matching": "Transformer within configured relative parameter-count tolerance",
+  "primary_outcomes": [
+    "validity_rate",
+    "connected_rate"
+  ],
+  "secondary_outcomes": [
+    "test_loss",
+    "test_masked_accuracy",
+    "uniqueness_rate",
+    "novelty_rate",
+    "mean_qed",
+    "mean_sa_score",
+    "mean_tpsa",
+    "pains_alert_rate"
+  ]
+}
