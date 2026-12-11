@@ -178,3 +178,90 @@ class TitansModel(tf.keras.Model):
     @classmethod
     def from_config(cls, config):
         return cls(**config)
+
+
+@keras.saving.register_keras_serializable()
+class TransformerDecoderModel(tf.keras.Model):
+    """Standard causal Transformer decoder used as the research baseline."""
+
+    def __init__(
+        self,
+        embedding_dim,
+        sequence_length,
+        num_heads,
+        dff,
+        vocab_size,
+        rate=0.4,
+        **kwargs,
+    ):
+        kwargs.setdefault("name", "transformer_decoder_model")
+        super().__init__(**kwargs)
+
+        if embedding_dim % num_heads:
+            raise ValueError("embedding_dim must be divisible by num_heads")
+
+        self.embedding_dim = embedding_dim
+        self.sequence_length = sequence_length
+        self.num_heads = num_heads
+        self.dff = dff
+        self.vocab_size = vocab_size
+        self.rate = rate
+        self.supports_masking = True
+
+        self.embedding_layer = tf.keras.layers.Embedding(
+            input_dim=vocab_size,
+            output_dim=embedding_dim,
+            mask_zero=True,
+        )
+        self.position_embedding = tf.keras.layers.Embedding(
+            input_dim=sequence_length,
+            output_dim=embedding_dim,
+        )
+        self.mha = tf.keras.layers.MultiHeadAttention(
+            num_heads=num_heads,
+            key_dim=embedding_dim // num_heads,
+        )
+        self.mha_layernorm = tf.keras.layers.LayerNormalization(epsilon=1e-6)
+        self.ffn = PositionwiseFeedforward(embedding_dim, dff)
+        self.ffn_layernorm = tf.keras.layers.LayerNormalization(epsilon=1e-6)
+        self.dropout = tf.keras.layers.Dropout(rate)
+        self.final_layer = tf.keras.layers.Dense(vocab_size)
+
+    def call(self, inputs, training=False, mask=None):
+        x = self.embedding_layer(inputs)
+        if mask is None:
+            mask = self.embedding_layer.compute_mask(inputs)
+
+        pad_mask = tf.cast(mask[:, :, tf.newaxis], x.dtype)
+        attention_mask = mask[:, tf.newaxis, :]
+        positions = tf.range(start=0, limit=self.sequence_length, delta=1)
+        x = x + self.position_embedding(positions)
+
+        attention = self.mha(
+            query=x,
+            value=x,
+            key=x,
+            attention_mask=attention_mask,
+            use_causal_mask=True,
+            training=training,
+        )
+        attention = self.dropout(attention, training=training)
+        x = self.mha_layernorm(x + attention) * pad_mask
+
+        feedforward = self.dropout(self.ffn(x), training=training)
+        x = self.ffn_layernorm(x + feedforward) * pad_mask
+        return self.final_layer(x)
+
+    def get_config(self):
+        config = super().get_config()
+        config.update(
+            {
+                "embedding_dim": self.embedding_dim,
+                "sequence_length": self.sequence_length,
+                "num_heads": self.num_heads,
+                "dff": self.dff,
+                "vocab_size": self.vocab_size,
+                "rate": self.rate,
+            }
+        )
+        return config
