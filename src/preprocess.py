@@ -69,7 +69,8 @@ def sequence_generator(smiles_list: list, tokenizer: Tokenizer, max_seq_length: 
         yield x, y
 
 def create_dataset(smiles_list: list, tokenizer: Tokenizer, max_seq_length: int, 
-                   batch_size: int = 256, buffer_size: int = 10000) -> tf.data.Dataset:
+                   batch_size: int = 256, buffer_size: int = 10000,
+                   seed: int | None = None, shuffle: bool = True) -> tf.data.Dataset:
     """
     Creates a highly optimized TensorFlow dataset.
     """
@@ -83,5 +84,8 @@ def create_dataset(smiles_list: list, tokenizer: Tokenizer, max_seq_length: int,
         output_signature=output_signature
     )
 
-    dataset = dataset.shuffle(buffer_size).batch(batch_size).prefetch(tf.data.AUTOTUNE)
+    if shuffle:
+        dataset = dataset.shuffle(buffer_size, seed=seed)
+
+    dataset = dataset.batch(batch_size).prefetch(tf.data.AUTOTUNE)
     return dataset
