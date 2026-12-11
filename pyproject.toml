@@ -10,6 +10,7 @@ dependencies = []
 dev = [
     "pandas>=3.0.3",
     "pytest>=9.1.1",
+    "rdkit>=2026.3.3",
     "scikit-learn>=1.9.0",
     "selfies>=2.2.0",
     "tensorflow>=2.21.0",
@@ -17,5 +18,4 @@ dev = [
 eval = [
     "molscore>=1.9.5",
     "pandas>=3.0.3",
-    "rdkit>=2026.3.3",
 ]
