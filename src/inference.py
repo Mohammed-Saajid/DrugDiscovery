@@ -6,10 +6,18 @@ def sample_from_logits(logits: tf.Tensor, temperature: float = 1.0, top_k: int =
     """
     Fully vectorized sampling with temperature, top-k, and top-p filtering.
     """
+    if temperature <= 0:
+        raise ValueError("temperature must be greater than zero")
+    if top_k < 0:
+        raise ValueError("top_k cannot be negative")
+    if not 0 < top_p <= 1:
+        raise ValueError("top_p must be in the interval (0, 1]")
+
     logits = logits / temperature
 
     # Vectorized Top-K
     if top_k > 0:
+        top_k = min(top_k, int(logits.shape[-1]))
         values, _ = tf.math.top_k(logits, k=top_k)
         min_values = values[:, -1, tf.newaxis]
         logits = tf.where(logits < min_values, tf.constant(-np.inf, dtype=logits.dtype), logits)
@@ -60,7 +68,18 @@ def generate_drug_batch(
     end_token_id=None,
     min_length_before_eos=20,
 ):
+    if max_length < 1:
+        raise ValueError("max_length must be at least one")
+    if next_words < 0:
+        raise ValueError("next_words cannot be negative")
+    if repetition_penalty < 0:
+        raise ValueError("repetition_penalty cannot be negative")
+    if min_length_before_eos < 0:
+        raise ValueError("min_length_before_eos cannot be negative")
+
     batch_size = len(seed_texts)
+    if batch_size == 0:
+        return []
     vocab_size = len(tokenizer.word_index) + 1
 
     # Pre-compute banned tokens
@@ -68,12 +87,16 @@ def generate_drug_batch(
     start_id = tokenizer.word_index.get("<start>")
     base_banned = [t for t in [unk_id, start_id] if t is not None]
 
-    # Convert seeds to sequences and pad from the LEFT
-    token_lists = tokenizer.texts_to_sequences(seed_texts)
-    token_lists = tf.keras.preprocessing.sequence.pad_sequences(
-        token_lists, maxlen=max_length, padding="pre", truncating="pre"
-    )
-    token_lists = tf.convert_to_tensor(token_lists, dtype=tf.int32)
+    sequences = tokenizer.texts_to_sequences(seed_texts)
+    if any(not sequence for sequence in sequences):
+        raise ValueError("Every seed text must contain at least one known token")
+    if any(len(sequence) > max_length for sequence in sequences):
+        raise ValueError("A seed sequence is longer than max_length")
+    available_positions = min(max_length - len(sequence) for sequence in sequences)
+    if next_words > available_positions:
+        raise ValueError(
+            "next_words exceeds the available sequence positions after the seed text"
+        )
 
     finished = np.zeros(batch_size, dtype=bool)
     generated_tokens = [[] for _ in range(batch_size)]
@@ -82,8 +105,16 @@ def generate_drug_batch(
     seen_tokens_mask = np.zeros((batch_size, vocab_size), dtype=np.float32)
 
     for step in range(next_words):
+        token_lists = tf.keras.preprocessing.sequence.pad_sequences(
+            sequences, maxlen=max_length, padding="post", truncating="pre"
+        )
+        token_lists = tf.convert_to_tensor(token_lists, dtype=tf.int32)
         predicted_logits = model(token_lists, training=False)
-        logits = predicted_logits[:, -1, :] 
+        last_positions = tf.convert_to_tensor(
+            [[i, len(sequence) - 1] for i, sequence in enumerate(sequences)],
+            dtype=tf.int32,
+        )
+        logits = tf.gather_nd(predicted_logits, last_positions)
 
         # Apply Repetition Penalty (Subtract penalty from already selected tokens)
         if repetition_penalty > 0.0:
@@ -113,11 +144,9 @@ def generate_drug_batch(
                 continue
             
             generated_tokens[i].append(token_id)
+            sequences[i].append(int(token_id))
             # Mark token as seen for this specific sequence in the batch
             seen_tokens_mask[i, token_id] = 1.0
-
-        # Roll Sequence Window
-        token_lists = tf.concat([token_lists[:, 1:], tf.expand_dims(sampled_ids, axis=-1)], axis=1)
 
         if np.all(finished):
             break
@@ -127,7 +156,7 @@ def generate_drug_batch(
     for i in range(batch_size):
         words = [tokenizer.index_word.get(tid, "") for tid in generated_tokens[i]]
         clean_words = [w for w in words if w and w not in ("<UNK>", "<start>")]
-        final_texts.append(seed_texts[i] + " " + " ".join(clean_words))
+        final_texts.append(" ".join([seed_texts[i], *clean_words]).strip())
 
     return final_texts
     
