@@ -1,0 +1,16 @@
+{
+  "dataset": "MOSES (Molecular Sets), ZINC Clean Leads-derived benchmark",
+  "source_repository": "https://github.com/molecularsets/moses",
+  "source_commit": "dd7ed6ab38e23afd3ef5371d67939a1760bd8599",
+  "source_file": "data/train.csv",
+  "source_url": "https://media.githubusercontent.com/media/molecularsets/moses/dd7ed6ab38e23afd3ef5371d67939a1760bd8599/data/train.csv",
+  "source_sha256": "49fe1aae29604ec0f5023ea34edc8789415f954138f2903dabd005a4b888a961",
+  "source_training_rows_scanned": 1584663,
+  "non_training_rows_skipped": 0,
+  "selected_rows": 75000,
+  "sample_method": "reservoir sampling without replacement (Algorithm R), then deterministic shuffle",
+  "sample_seed": 20260601,
+  "prepared_csv": "moses_train_75000.csv",
+  "prepared_csv_sha256": "8148b2c8fc6d35e464428511889db898428b43917a85e8e8c88ab9d35b55e689",
+  "experiment_note": "The experiment runner canonicalizes/deduplicates this pool and creates seed-specific train/validation/test splits. A 75,000-row pool allows 50,000 training molecules plus holdouts."
+}
