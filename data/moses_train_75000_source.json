@@ -12,5 +12,5 @@
   "sample_seed": 20260601,
   "prepared_csv": "moses_train_75000.csv",
   "prepared_csv_sha256": "8148b2c8fc6d35e464428511889db898428b43917a85e8e8c88ab9d35b55e689",
-  "experiment_note": "The experiment runner canonicalizes/deduplicates this pool and creates seed-specific train/validation/test splits. A 75,000-row pool allows 50,000 training molecules plus holdouts."
+  "experiment_note": "The research runner canonicalizes and deduplicates this pool before creating seed-specific train/validation/test splits."
 }
