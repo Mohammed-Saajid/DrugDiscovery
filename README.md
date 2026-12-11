@@ -1,4 +1,4 @@
-# Memory-Augmented Attention Model for Molecular Generation
+# Design and Evaluation of a Memory-Augmented Transformer for De Novo Molecular Generation: A Comparative Study Using the MOSES Dataset
 
 An end-to-end machine learning system for *de novo* molecular generation. This project features a custom memory-augmented attention-based Transformer architecture (Titans-variant), vectorized nucleus sampling, and offline molecular evaluation with RDKit.
 
